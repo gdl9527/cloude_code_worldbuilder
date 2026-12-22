@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.worldbuilder.map.MapMapper">
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO maps (world_id, name, description, image_id, board_x, board_y, board_width, created_at, updated_at)
+        VALUES (#{worldId}, #{name}, #{description}, #{imageId}, #{boardX}, #{boardY}, #{boardWidth}, #{createdAt}, #{updatedAt})
+    </insert>
+
+    <select id="findById" resultType="com.worldbuilder.map.Map">
+        SELECT * FROM maps WHERE id = #{id}
+    </select>
+
+    <select id="findByIdAndWorldId" resultType="com.worldbuilder.map.Map">
+        SELECT * FROM maps WHERE id = #{id} AND world_id = #{worldId}
+    </select>
+
+    <select id="findAllByWorldId" resultType="com.worldbuilder.map.Map">
+        SELECT m.*, u.width AS image_width, u.height AS image_height
+        FROM maps m
+        LEFT JOIN uploads u ON u.id = m.image_id
+        WHERE m.world_id = #{worldId}
+        ORDER BY m.id
+    </select>
+
+    <update id="update">
+        UPDATE maps
+        SET name = #{name},
+            description = #{description},
+            image_id = #{imageId},
+            board_x = #{boardX},
+            board_y = #{boardY},
+            board_width = #{boardWidth},
+            updated_at = #{updatedAt}
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM maps WHERE id = #{id}
+    </delete>
+
+    <select id="searchByWorldId" resultType="com.worldbuilder.map.Map">
+        SELECT * FROM maps
+        WHERE world_id = #{worldId} AND name LIKE #{pattern} ESCAPE '\\'
+        ORDER BY name
+        LIMIT 10
+    </select>
+
+</mapper>

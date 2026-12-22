@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.worldbuilder.character.CharacterMapper">
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO characters (world_id, name, avatar_id, summary, details_md, created_at, updated_at)
+        VALUES (#{worldId}, #{name}, #{avatarId}, #{summary}, #{detailsMd}, #{createdAt}, #{updatedAt})
+    </insert>
+
+    <select id="findById" resultType="com.worldbuilder.character.Character">
+        SELECT * FROM characters WHERE id = #{id}
+    </select>
+
+    <select id="findByIdAndWorldId" resultType="com.worldbuilder.character.Character">
+        SELECT * FROM characters WHERE id = #{id} AND world_id = #{worldId}
+    </select>
+
+    <select id="findAllByWorldId" resultType="com.worldbuilder.character.Character">
+        SELECT * FROM characters WHERE world_id = #{worldId} ORDER BY id
+    </select>
+
+    <select id="findAllByIdInAndWorldId" resultType="com.worldbuilder.character.Character">
+        SELECT * FROM characters
+        WHERE world_id = #{worldId}
+        <if test="ids != null and !ids.isEmpty()">
+            AND id IN
+            <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        </if>
+        ORDER BY id
+    </select>
+
+    <update id="update">
+        UPDATE characters
+        SET name = #{name},
+            avatar_id = #{avatarId},
+            summary = #{summary},
+            details_md = #{detailsMd},
+            updated_at = #{updatedAt}
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM characters WHERE id = #{id}
+    </delete>
+
+    <select id="searchByWorldId" resultType="com.worldbuilder.character.Character">
+        SELECT * FROM characters
+        WHERE world_id = #{worldId} AND name LIKE #{pattern} ESCAPE '\\'
+        ORDER BY name
+        LIMIT 10
+    </select>
+
+</mapper>

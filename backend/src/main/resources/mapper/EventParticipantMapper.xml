@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.worldbuilder.event.EventParticipantMapper">
+
+    <insert id="insertBatch">
+        INSERT INTO event_participants (event_id, character_id, role_note)
+        VALUES
+        <foreach collection="participants" item="p" separator=",">
+            (#{p.eventId}, #{p.characterId}, #{p.roleNote})
+        </foreach>
+    </insert>
+
+    <delete id="deleteByEventId">
+        DELETE FROM event_participants WHERE event_id = #{eventId}
+    </delete>
+
+    <select id="findByEventId" resultType="com.worldbuilder.event.EventParticipant">
+        SELECT * FROM event_participants WHERE event_id = #{eventId}
+    </select>
+
+    <select id="findByEventIdIn" resultType="com.worldbuilder.event.EventParticipant">
+        SELECT * FROM event_participants
+        <if test="eventIds != null and !eventIds.isEmpty()">
+            WHERE event_id IN
+            <foreach collection="eventIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        </if>
+    </select>
+
+</mapper>

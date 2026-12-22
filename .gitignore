@@ -1,0 +1,31 @@
+# dependencies
+node_modules/
+
+# builds
+backend/target/
+frontend/dist/
+
+# e2e artifacts
+frontend/test-results/
+frontend/playwright-report/
+
+# env / secrets
+.env
+.env.local
+.claude/settings.local.json
+
+# session scratch (superpowers sdd workspace)
+.superpowers/
+
+# runtime data
+backend/uploads/
+backend/*.log
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# OS
+.DS_Store
+Thumbs.db

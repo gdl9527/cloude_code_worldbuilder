@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.worldbuilder.event.EventMapper">
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO events (world_id, title, details_md, time_label, time_order, map_id, cover_id, location_text, created_at, updated_at)
+        VALUES (#{worldId}, #{title}, #{detailsMd}, #{timeLabel}, #{timeOrder}, #{mapId}, #{coverId}, #{locationText}, #{createdAt}, #{updatedAt})
+    </insert>
+
+    <select id="findById" resultType="com.worldbuilder.event.Event">
+        SELECT * FROM events WHERE id = #{id}
+    </select>
+
+    <update id="update">
+        UPDATE events
+        SET title = #{title},
+            details_md = #{detailsMd},
+            time_label = #{timeLabel},
+            time_order = #{timeOrder},
+            map_id = #{mapId},
+            cover_id = #{coverId},
+            location_text = #{locationText},
+            updated_at = #{updatedAt}
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM events WHERE id = #{id}
+    </delete>
+
+    <select id="findTimeline" resultType="com.worldbuilder.event.Event">
+        SELECT e.* FROM events e
+        <where>
+            e.world_id = #{worldId}
+            <if test="characterId != null">
+                AND EXISTS (SELECT 1 FROM event_participants ep
+                            WHERE ep.event_id = e.id AND ep.character_id = #{characterId})
+            </if>
+            <if test="mapId != null">
+                AND e.map_id = #{mapId}
+            </if>
+        </where>
+        ORDER BY e.time_order, e.id
+    </select>
+
+    <select id="nextTimeOrder" resultType="java.math.BigDecimal">
+        SELECT COALESCE(MAX(time_order), 0) + 1 FROM events WHERE world_id = #{worldId}
+    </select>
+
+    <select id="searchByWorldId" resultType="com.worldbuilder.event.Event">
+        SELECT * FROM events
+        WHERE world_id = #{worldId} AND title LIKE #{pattern} ESCAPE '\\'
+        ORDER BY time_order, id
+        LIMIT 10
+    </select>
+
+</mapper>

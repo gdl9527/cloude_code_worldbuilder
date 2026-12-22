@@ -1,0 +1,60 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  @apply bg-zinc-950 text-zinc-100 antialiased;
+}
+
+/* Markdown body */
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3 {
+  @apply mt-4 mb-2 font-semibold text-zinc-100;
+}
+.markdown-body h1 {
+  @apply text-xl;
+}
+.markdown-body h2 {
+  @apply text-lg;
+}
+.markdown-body h3 {
+  @apply text-base;
+}
+.markdown-body p {
+  @apply my-2;
+}
+.markdown-body ul {
+  @apply my-2 list-disc pl-6;
+}
+.markdown-body ol {
+  @apply my-2 list-decimal pl-6;
+}
+.markdown-body code {
+  @apply rounded bg-zinc-800 px-1 py-0.5 text-xs;
+}
+.markdown-body pre {
+  @apply my-2 overflow-x-auto rounded bg-zinc-900 p-3;
+}
+.markdown-body blockquote {
+  @apply my-2 border-l-2 border-zinc-700 pl-3 text-zinc-400;
+}
+.markdown-body a {
+  @apply text-sky-400 underline;
+}
+
+/* React Flow theme adjustments */
+.react-flow__attribution {
+  @apply text-zinc-600 text-xs;
+}
+.react-flow__controls {
+  @apply !bg-zinc-900 !border-zinc-800;
+}
+.react-flow__controls-button {
+  @apply !bg-zinc-900 !text-zinc-300 !border-zinc-800;
+}
+.react-flow__minimap {
+  @apply !bg-zinc-900;
+}
