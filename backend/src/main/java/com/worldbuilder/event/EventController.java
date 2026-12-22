@@ -75,4 +75,11 @@ public class EventController {
                                            @RequestParam(required = false) Long mapId) {
         return eventService.timeline(worldId, principal.getId(), characterId, mapId);
     }
+
+    @GetMapping("/worlds/{worldId}/relationships")
+    public com.worldbuilder.event.EventDtos.RelationshipsDto relationships(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable long worldId) {
+        return eventService.relationships(worldId, principal.getId());
+    }
 }

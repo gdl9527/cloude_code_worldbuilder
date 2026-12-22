@@ -10,6 +10,7 @@ import { useBoard, useCharacter } from '../api/hooks';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { ImagePicker } from '../features/create/ImagePicker';
+import { gridCoordinateOf } from '../features/editor/sketchLogic';
 import { MarkdownView } from '../features/editor/MarkdownView';
 
 const schema = z.object({
@@ -95,8 +96,15 @@ export function CharacterPage() {
   }
 
   const placement = character.data.placement;
-  const mapName = placement
-    ? (board.data?.maps.find((m) => m.id === placement.mapId)?.name ?? null)
+  const placementMap = placement
+    ? board.data?.maps.find((m) => m.id === placement.mapId)
+    : null;
+  const mapName = placementMap?.name ?? null;
+  const coord = placement && placementMap
+    ? gridCoordinateOf(
+        placement.x * placementMap.boardWidth,
+        placement.y * placementMap.boardWidth * (2 / 3),
+      )
     : null;
   const detailsMd = watch('detailsMd') ?? '';
 
@@ -142,7 +150,7 @@ export function CharacterPage() {
               {errors.summary && <p className="mt-1 text-xs text-red-400">{errors.summary.message}</p>}
             </div>
             <p className="text-sm text-zinc-400">
-              {mapName ? `当前位于「${mapName}」` : '尚未放置到地图'}
+              {mapName ? `当前位于「${mapName}」${coord ? ` · 坐标 ${coord}` : ''}` : '尚未放置到地图'}
             </p>
           </div>
         </div>

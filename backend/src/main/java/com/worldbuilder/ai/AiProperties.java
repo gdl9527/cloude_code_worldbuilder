@@ -5,17 +5,19 @@ import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * AI image provider configuration. Uses the OpenAI-compatible images API shape, so
- * the vendor is interchangeable via env vars (defaults target SiliconFlow).
+ * AI provider configuration (Alibaba Bailian / DashScope via Spring AI Alibaba).
+ * The vendor is interchangeable via env vars; model lists drive the UI selectors.
  */
 @ConfigurationProperties(prefix = "app.ai")
 public class AiProperties {
 
-    private String baseUrl = "https://api.siliconflow.cn/v1";
+    private String baseUrl = "https://dashscope.aliyuncs.com";
     private String apiKey = "";
-    private List<String> models = List.of("black-forest-labs/FLUX.1-schnell", "Kwai-Kolors/Kolors");
-    private String defaultModel = "black-forest-labs/FLUX.1-schnell";
-    private String imageSize = "1024x1024";
+    private List<String> chatModels = List.of("qwen3.8-max", "qwen3.8-flash");
+    private String defaultChatModel = "qwen3.8-max";
+    private List<String> models = List.of("qwen-image-3.0", "wan2.7-image");
+    private String defaultModel = "qwen-image-3.0";
+    private String renderModel = "qwen-image-3.0";
 
     public String getBaseUrl() {
         return baseUrl;
@@ -31,6 +33,22 @@ public class AiProperties {
 
     public void setApiKey(String apiKey) {
         this.apiKey = apiKey;
+    }
+
+    public List<String> getChatModels() {
+        return chatModels;
+    }
+
+    public void setChatModels(List<String> chatModels) {
+        this.chatModels = chatModels;
+    }
+
+    public String getDefaultChatModel() {
+        return defaultChatModel;
+    }
+
+    public void setDefaultChatModel(String defaultChatModel) {
+        this.defaultChatModel = defaultChatModel;
     }
 
     public List<String> getModels() {
@@ -49,12 +67,12 @@ public class AiProperties {
         this.defaultModel = defaultModel;
     }
 
-    public String getImageSize() {
-        return imageSize;
+    public String getRenderModel() {
+        return renderModel;
     }
 
-    public void setImageSize(String imageSize) {
-        this.imageSize = imageSize;
+    public void setRenderModel(String renderModel) {
+        this.renderModel = renderModel;
     }
 
     public boolean isEnabled() {

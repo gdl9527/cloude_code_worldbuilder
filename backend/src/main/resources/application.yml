@@ -14,6 +14,9 @@ spring:
     multipart:
       max-file-size: 10MB
       max-request-size: 12MB
+  ai:
+    dashscope:
+      api-key: ${AI_API_KEY:}
 
 mybatis:
   mapper-locations: classpath:mapper/*.xml
@@ -30,12 +33,17 @@ app:
     csrf-enabled: true
   upload-dir: ${UPLOAD_DIR:uploads}
   upload-max-bytes: 10485760
+  # 用户 AI Key 的本地加密存储目录（AES-GCM，主密钥自动生成于 keystore/master.key）
+  keystore-dir: ${KEYSTORE_DIR:keystore}
   ai:
-    base-url: ${AI_BASE_URL:https://api.siliconflow.cn/v1}
+    # 阿里百炼 DashScope（Spring AI Alibaba 接入）
+    base-url: ${AI_BASE_URL:https://dashscope.aliyuncs.com}
     api-key: ${AI_API_KEY:}
-    models: ${AI_MODELS:black-forest-labs/FLUX.1-schnell,Kwai-Kolors/Kolors}
-    default-model: ${AI_DEFAULT_MODEL:black-forest-labs/FLUX.1-schnell}
-    image-size: ${AI_IMAGE_SIZE:1024x1024}
+    chat-models: ${AI_CHAT_MODELS:qwen3.8-max,qwen3.8-flash}
+    default-chat-model: ${AI_DEFAULT_CHAT_MODEL:qwen3.8-max}
+    models: ${AI_MODELS:qwen-image-3.0,wan2.7-image}
+    default-model: ${AI_DEFAULT_MODEL:qwen-image-3.0}
+    render-model: ${AI_RENDER_MODEL:qwen-image-3.0}
 
 logging:
   level:

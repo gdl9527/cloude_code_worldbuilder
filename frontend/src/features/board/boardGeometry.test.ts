@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   centerToNodePosition,
+  clampMapWidth,
   clampNormalized,
   findMapAtPoint,
   flowPointToNormalized,
@@ -70,5 +71,12 @@ describe('boardGeometry', () => {
     const a = flowPointToNormalized({ x: 100, y: 100 }, map);
     const b = flowPointToNormalized({ x: 100, y: 100 }, map);
     expect(a).toEqual(b);
+  });
+
+  it('clamps map tile width during resize', () => {
+    expect(clampMapWidth(800)).toBe(800);
+    expect(clampMapWidth(50)).toBe(200);
+    expect(clampMapWidth(99999)).toBe(2000);
+    expect(clampMapWidth(800.4)).toBe(800);
   });
 });

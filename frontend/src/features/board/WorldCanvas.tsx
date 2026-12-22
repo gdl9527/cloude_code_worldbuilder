@@ -21,6 +21,7 @@ import {
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import type { BoardCharacterDto, BoardDto, PlacementDto } from '../../api/types';
+import { gridCoordinateOf } from '../editor/sketchLogic';
 import {
   centerToNodePosition,
   clampNormalized,
@@ -51,6 +52,7 @@ interface HoverState {
 interface WorldCanvasProps {
   board: BoardDto;
   onMoveMap: (mapId: number, boardX: number, boardY: number) => Promise<void>;
+  onResizeMap: (mapId: number, boardWidth: number) => Promise<void>;
   onPlaceCharacter: (
     characterId: number,
     mapId: number,
@@ -66,24 +68,51 @@ interface NodeDatum {
   [key: string]: unknown;
   mapId?: number;
   name?: string;
-  imageId?: number | null;
+  terrainSeed?: number;
+  terrainTags?: string[];
   width?: number;
   height?: number;
   character?: BoardCharacterDto;
+  mapStyle?: 'terrain' | 'custom';
+  sketchJson?: string | null;
+  imageId?: number | null;
+  onResize?: (width: number) => void;
+  onResizeEnd?: (width: number) => void;
 }
 
-function buildNodes(board: BoardDto, overrides: Record<string, { x: number; y: number }>): Node[] {
+function buildNodes(
+  board: BoardDto,
+  overrides: Record<string, { x: number; y: number }>,
+  widthOverrides: Record<string, number>,
+  resizeHandlers: {
+    onResize: (mapId: number, width: number) => void;
+    onResizeEnd: (mapId: number, width: number) => void;
+  },
+): Node[] {
   const mapNodes: Node[] = board.maps.map((m) => {
-    const height = mapHeight(m.boardWidth, m.imageAspect);
+    const mapWidth = widthOverrides[`map-${m.id}`] ?? m.boardWidth;
+    const height = mapHeight(mapWidth, null);
     const position = overrides[`map-${m.id}`] ?? { x: m.boardX, y: m.boardY };
-    const data: NodeDatum = { mapId: m.id, name: m.name, imageId: m.imageId, width: m.boardWidth, height };
+    const data: NodeDatum = {
+      mapId: m.id,
+      name: m.name,
+      mapStyle: m.mapStyle,
+      sketchJson: m.sketchJson,
+      imageId: m.imageId,
+      terrainSeed: m.terrainSeed,
+      terrainTags: m.terrainTags,
+      width: mapWidth,
+      height,
+      onResize: (width: number) => resizeHandlers.onResize(m.id, width),
+      onResizeEnd: (width: number) => resizeHandlers.onResizeEnd(m.id, width),
+    };
     return {
       id: `map-${m.id}`,
       type: 'map',
       position,
       dragHandle: '.map-drag-handle',
       data,
-      style: { width: m.boardWidth, height },
+      style: { width: mapWidth, height },
       zIndex: 0,
     };
   });
@@ -93,10 +122,11 @@ function buildNodes(board: BoardDto, overrides: Record<string, { x: number; y: n
     .map((c): Node | null => {
       const map = board.maps.find((m) => m.id === c.placement!.mapId);
       if (!map) return null;
-      const height = mapHeight(map.boardWidth, map.imageAspect);
+      const mapWidth = widthOverrides[`map-${map.id}`] ?? map.boardWidth;
+      const height = mapHeight(mapWidth, null);
       const position =
         overrides[`pin-${c.id}`] ??
-        centerToNodePosition(c.placement!.x, c.placement!.y, map.boardWidth, height);
+        centerToNodePosition(c.placement!.x, c.placement!.y, mapWidth, height);
       const data: NodeDatum = { character: c };
       return {
         id: `pin-${c.id}`,
@@ -115,17 +145,41 @@ function buildNodes(board: BoardDto, overrides: Record<string, { x: number; y: n
 }
 
 const CanvasInner = forwardRef<CanvasHandle, WorldCanvasProps>(function CanvasInner(props, ref) {
-  const { board, onMoveMap, onPlaceCharacter, onDropError, onToast } = props;
+  const { board, onMoveMap, onResizeMap, onPlaceCharacter, onDropError, onToast } = props;
   const navigate = useNavigate();
   const { screenToFlowPosition, getNode, setCenter, getZoom, fitView } = useReactFlow();
   const [overrides, setOverrides] = useState<Record<string, { x: number; y: number }>>({});
+  const [widthOverrides, setWidthOverrides] = useState<Record<string, number>>({});
   const [hover, setHover] = useState<HoverState | null>(null);
   const draggingId = useRef<string | null>(null);
+  const resizingId = useRef<string | null>(null);
   const dragEndedAt = useRef(0);
   const hoverTimer = useRef<number | null>(null);
   const worldId = board.world.id;
 
-  const nodes = useMemo(() => buildNodes(board, overrides), [board, overrides]);
+  const resizeHandlers = {
+    onResize: (mapId: number, width: number) => {
+      resizingId.current = `map-${mapId}`;
+      setWidthOverrides((prev) => ({ ...prev, [`map-${mapId}`]: width }));
+    },
+    onResizeEnd: (mapId: number, width: number) => {
+      resizingId.current = null;
+      void onResizeMap(mapId, width).catch(() => {
+        setWidthOverrides((prev) => {
+          const next = { ...prev };
+          delete next[`map-${mapId}`];
+          return next;
+        });
+        onToast('保存地图大小失败');
+      });
+    },
+  };
+
+  const nodes = useMemo(
+    () => buildNodes(board, overrides, widthOverrides, resizeHandlers),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [board, overrides, widthOverrides],
+  );
 
   // When board data refreshes, drop stale overrides (but never while dragging).
   useEffect(() => {
@@ -133,6 +187,13 @@ const CanvasInner = forwardRef<CanvasHandle, WorldCanvasProps>(function CanvasIn
       const next: Record<string, { x: number; y: number }> = {};
       for (const [id, pos] of Object.entries(prev)) {
         if (id === draggingId.current) next[id] = pos;
+      }
+      return next;
+    });
+    setWidthOverrides((prev) => {
+      const next: Record<string, number> = {};
+      for (const [id, width] of Object.entries(prev)) {
+        if (id === resizingId.current) next[id] = width;
       }
       return next;
     });
@@ -146,6 +207,19 @@ const CanvasInner = forwardRef<CanvasHandle, WorldCanvasProps>(function CanvasIn
     // Fit once per world id, not on every board refresh.
     // The board object is intentionally excluded; worldId identifies the world.
   }, [worldId, fitView]);
+
+  // When a map is created or deleted, re-fit so the new tile is actually visible
+  // (new maps cascade to the right of the rightmost tile and could be off-screen).
+  const mapCountRef = useRef(board.maps.length);
+  useEffect(() => {
+    if (board.maps.length !== mapCountRef.current) {
+      mapCountRef.current = board.maps.length;
+      const timer = window.setTimeout(() => {
+        void fitView({ padding: 0.15, duration: 300 });
+      }, 80);
+      return () => window.clearTimeout(timer);
+    }
+  }, [board.maps.length, fitView]);
 
   useImperativeHandle(ref, () => ({
     focusMap(mapId: number) {
@@ -209,7 +283,7 @@ const CanvasInner = forwardRef<CanvasHandle, WorldCanvasProps>(function CanvasIn
         const character = (node.data as NodeDatum).character!;
         const map = board.maps.find((m) => m.id === character.placement?.mapId);
         if (!map) return;
-        const height = mapHeight(map.boardWidth, map.imageAspect);
+        const height = mapHeight(map.boardWidth, null);
         const { nx, ny } = clampNormalized(
           nodePositionToCenter(position.x, position.y, map.boardWidth, height),
         );
@@ -257,7 +331,7 @@ const CanvasInner = forwardRef<CanvasHandle, WorldCanvasProps>(function CanvasIn
         x: position.x,
         y: position.y,
         width: m.boardWidth,
-        height: mapHeight(m.boardWidth, m.imageAspect),
+        height: mapHeight(m.boardWidth, null),
       };
     });
     const index = findMapAtPoint(flowPoint, rects);
@@ -286,6 +360,15 @@ const CanvasInner = forwardRef<CanvasHandle, WorldCanvasProps>(function CanvasIn
 
   const mapName = hover
     ? (board.maps.find((m) => m.id === hover.character.placement?.mapId)?.name ?? null)
+    : null;
+  const hoverCoord = hover?.character.placement
+    ? (() => {
+        const m = board.maps.find((map) => map.id === hover.character.placement!.mapId);
+        if (!m) return null;
+        const x = hover.character.placement!.x * m.boardWidth;
+        const y = hover.character.placement!.y * mapHeight(m.boardWidth, null);
+        return gridCoordinateOf(x, y);
+      })()
     : null;
 
   return (
@@ -328,7 +411,12 @@ const CanvasInner = forwardRef<CanvasHandle, WorldCanvasProps>(function CanvasIn
           >
             <div className="flex items-center gap-2">
               <span className="text-sm font-semibold text-zinc-100">{hover.character.name}</span>
-              {mapName && <span className="text-xs text-zinc-500">@ {mapName}</span>}
+              {mapName && (
+                <span className="text-xs text-zinc-500">
+                  @ {mapName}
+                  {hoverCoord ? ` · ${hoverCoord}` : ''}
+                </span>
+              )}
             </div>
             {hover.character.summary && (
               <p className="mt-1 line-clamp-2 text-xs text-zinc-400">{hover.character.summary}</p>

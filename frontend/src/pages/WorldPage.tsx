@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ChevronDown, Map as MapIcon, Plus, Users } from 'lucide-react';
+import { ArrowLeft, ChevronDown, Map as MapIcon, Pencil, Plus, Trash2, Users } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
@@ -14,7 +14,7 @@ import {
   CreateMapDialog,
 } from '../features/create/CreateDialogs';
 import { WorldCanvas, type CanvasHandle } from '../features/board/WorldCanvas';
-import { TimelineDrawer } from '../features/timeline/TimelineDrawer';
+import { RightDrawer } from '../features/timeline/RightDrawer';
 
 interface ToastState {
   message: string;
@@ -66,6 +66,23 @@ export function WorldPage() {
     onError: () => board.refetch(),
   });
 
+  const resizeMap = useMutation({
+    mutationFn: ({ mapId, boardWidth }: { mapId: number; boardWidth: number }) =>
+      api(`/api/maps/${mapId}`, { method: 'PATCH', body: { boardWidth } }),
+    onSuccess: () => board.refetch(),
+    onError: () => board.refetch(),
+  });
+
+  const deleteMap = useMutation({
+    mutationFn: (mapId: number) => api(`/api/maps/${mapId}`, { method: 'DELETE' }),
+    onSuccess: () => refreshWorldData(),
+  });
+
+  const deleteCharacter = useMutation({
+    mutationFn: (characterId: number) => api(`/api/characters/${characterId}`, { method: 'DELETE' }),
+    onSuccess: () => refreshWorldData(),
+  });
+
   const placeCharacter = useMutation({
     mutationFn: ({
       characterId,
@@ -100,6 +117,10 @@ export function WorldPage() {
 
   const handleMoveMap = async (mapId: number, boardX: number, boardY: number) => {
     await moveMap.mutateAsync({ mapId, boardX, boardY });
+  };
+
+  const handleResizeMap = async (mapId: number, boardWidth: number) => {
+    await resizeMap.mutateAsync({ mapId, boardWidth });
   };
 
   const handlePlaceCharacter = async (
@@ -209,9 +230,12 @@ export function WorldPage() {
               <div className="absolute right-0 top-10 z-50 w-36 rounded-md border border-zinc-700 bg-zinc-900 p-1 shadow-xl">
                 <CreateMapDialog
                   worldId={id}
-                  onCreated={() => {
+                  onCreated={(mapId, style) => {
                     setCreateMenuOpen(false);
                     refreshWorldData();
+                    if (style === 'custom') {
+                      navigate(`/worlds/${id}/maps/${mapId}/editor`);
+                    }
                   }}
                 />
                 <CreateCharacterDialog
@@ -250,14 +274,39 @@ export function WorldPage() {
             </TabsList>
             <TabsContent value="maps" className="mt-3 space-y-1">
               {maps.map((m) => (
-                <button
+                <div
                   key={m.id}
-                  className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm text-zinc-300 hover:bg-zinc-800 cursor-pointer"
-                  onClick={() => canvasRef.current?.focusMap(m.id)}
+                  className="group flex w-full items-center gap-2 rounded px-2 py-1.5 text-sm text-zinc-300 hover:bg-zinc-800"
                 >
-                  <MapIcon className="h-4 w-4 shrink-0 text-zinc-500" />
-                  <span className="truncate">{m.name}</span>
-                </button>
+                  <button
+                    className="flex min-w-0 flex-1 items-center gap-2 text-left cursor-pointer"
+                    onClick={() => canvasRef.current?.focusMap(m.id)}
+                  >
+                    <MapIcon className="h-4 w-4 shrink-0 text-zinc-500" />
+                    <span className="truncate">{m.name}</span>
+                    {m.mapStyle === 'custom' && (
+                      <span className="shrink-0 rounded bg-zinc-800 px-1 text-[10px] text-zinc-400">手绘</span>
+                    )}
+                  </button>
+                  <button
+                    className="shrink-0 text-zinc-600 opacity-0 group-hover:opacity-100 hover:text-sky-400 cursor-pointer"
+                    title="编辑地图"
+                    onClick={() => navigate(`/worlds/${id}/maps/${m.id}/editor`)}
+                  >
+                    <Pencil className="h-4 w-4" />
+                  </button>
+                  <button
+                    className="shrink-0 text-zinc-600 opacity-0 group-hover:opacity-100 hover:text-red-400 cursor-pointer"
+                    title="删除地图"
+                    onClick={() => {
+                      if (window.confirm(`确定删除地图「${m.name}」？其上的定位会消失，相关事件保留。`)) {
+                        deleteMap.mutate(m.id);
+                      }
+                    }}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
               ))}
               {maps.length === 0 && (
                 <p className="p-2 text-sm text-zinc-600">还没有地图，点上方「创建」</p>
@@ -278,7 +327,7 @@ export function WorldPage() {
                       );
                       e.dataTransfer.effectAllowed = 'move';
                     }}
-                    className="flex cursor-grab items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-zinc-800 active:cursor-grabbing"
+                    className="group flex cursor-grab items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-zinc-800 active:cursor-grabbing"
                     title="拖到画布的地图上放置；点击定位到画布"
                     onClick={() =>
                       c.placement ? canvasRef.current?.focusCharacter(c.id) : navigate(`/worlds/${id}/characters/${c.id}`)
@@ -295,6 +344,18 @@ export function WorldPage() {
                     <span className="ml-auto truncate text-xs text-zinc-500">
                       {mapName ?? '未放置'}
                     </span>
+                    <button
+                      className="shrink-0 text-zinc-600 opacity-0 group-hover:opacity-100 hover:text-red-400 cursor-pointer"
+                      title="删除人物"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (window.confirm(`确定删除人物「${c.name}」？参与的事件也会移除该人物。`)) {
+                          deleteCharacter.mutate(c.id);
+                        }
+                      }}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
                   </div>
                 );
               })}
@@ -311,14 +372,15 @@ export function WorldPage() {
             ref={canvasRef}
             board={board.data}
             onMoveMap={handleMoveMap}
+            onResizeMap={handleResizeMap}
             onPlaceCharacter={handlePlaceCharacter}
             onDropError={showToast}
             onToast={showToast}
           />
         </main>
 
-        {/* Right panel: event timeline with character/map filters */}
-        {timelineOpen && <TimelineDrawer worldId={id} maps={maps} characters={characters} />}
+        {/* Right panel: event timeline + character relationship graph */}
+        {timelineOpen && <RightDrawer worldId={id} maps={maps} characters={characters} />}
       </div>
 
       {/* Toast */}

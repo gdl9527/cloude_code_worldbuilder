@@ -17,7 +17,11 @@ export interface WorldDto {
 export interface MapDto {
   id: number;
   name: string;
+  mapStyle: 'terrain' | 'custom';
   description: string | null;
+  terrainSeed: number;
+  terrainTags: string[];
+  sketchJson: string | null;
   imageId: number | null;
   imageAspect: number | null;
   boardX: number;
@@ -94,6 +98,39 @@ export interface AiModelsDto {
   models: AiModelDto[];
   defaultModel: string;
   enabled: boolean;
+}
+
+export interface AiSettingsDto {
+  hasSavedKey: boolean;
+}
+
+export interface AiPublicKeyDto {
+  publicKey: string;
+}
+
+export interface RelationshipCharacterDto {
+  characterId: number;
+  name: string;
+  avatarId: number | null;
+}
+
+export interface RelationshipLinkDto {
+  source: number;
+  target: number;
+  weight: number;
+}
+
+export interface RelationshipsDto {
+  characters: RelationshipCharacterDto[];
+  links: RelationshipLinkDto[];
+}
+
+export interface ImportResultDto {
+  worldId: number;
+  worldName: string;
+  maps: number;
+  characters: number;
+  events: number;
 }
 
 export interface TimelineEventDto {

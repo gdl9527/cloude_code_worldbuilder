@@ -27,9 +27,11 @@
 
 | 方法与路径 | 说明 |
 |---|---|
-| `POST /api/worlds/{w}/maps` | 创建，201；boardX/Y 默认 0，boardWidth 默认 800 |
-| `PATCH /api/maps/{id}` | 部分更新；`clearImage: true` 清除图片 |
+| `POST /api/worlds/{w}/maps` | 创建，201；`terrainSeed` 缺省随机、`terrainTags` 地貌标签（多山/干旱/多沼泽/多森林/多水）；boardX/Y 默认 0，boardWidth 默认 800 |
+| `PATCH /api/maps/{id}` | 部分更新；terrainSeed 换种子、terrainTags 整体替换 |
 | `DELETE /api/maps/{id}` | 删除，204；其上定位消失，引用事件 mapId 置空 |
+
+地图为程序化生成的导航风格地貌（种子 + 标签决定，前端确定性渲染）；**创建世界时自动生成一张包含大部分地貌的默认随机地图**。`mapStyle=custom` 的手绘地图带 `sketchJson`（草图数据）与 `imageId`（底图：草图 PNG 或 AI 渲染图），`terrain/custom` 两种类型并存。
 
 ## 人物 `/api/worlds/{w}/characters`
 
@@ -62,10 +64,19 @@
 
 | 方法与路径 | 说明 |
 |---|---|
-| `GET /api/ai/models` | 可用模型列表 + 默认模型 + `enabled`（未配置 Key 为 false） |
-| `POST /api/ai/images` | `{prompt, model?}` → 调用 OpenAI 兼容 images 接口，下载结果存为 upload，201；服务商错误 502 |
+| `GET /api/ai/public-key` | RSA 公钥（SPKI base64），前端用它加密 Key 后再传输 |
+| `GET /api/ai/models` | 可用模型列表 + 默认模型 + `enabled` |
+| `GET /api/ai/settings` | `{hasSavedKey}` 该账号是否有本地密钥文件 |
+| `PUT /api/ai/settings` | `{encryptedKey}`（RSA-OAEP/SHA-256 加密）保存到本地 keystore |
+| `DELETE /api/ai/settings` | 清除该账号的本地密钥文件 |
+| `POST /api/ai/images` | `{prompt, model?, encryptedKey?}` → 调用 OpenAI 兼容 images 接口，下载结果存为 upload，201；服务商错误 502 |
+| `POST /api/ai/render-map` | `{mapId, prompt?, encryptedKey?}` → 取该自定义地图的草图 PNG 作为参考图，调渲染模型（`AI_RENDER_MODEL`，默认 FLUX.1-Kontext）保持布局渲染拟真地图，201 返回新 upload（前端自行 PATCH 地图 imageId） |
 
-AI 配置全部走环境变量（`AI_BASE_URL`/`AI_API_KEY`/`AI_MODELS`/`AI_DEFAULT_MODEL`/`AI_IMAGE_SIZE`），默认硅基流动，换厂商不改代码。
+**Key 安全模型**：传输时浏览器用后端公钥 RSA-OAEP（SHA-256，MGF1=SHA-256）加密；落盘为 `KEYSTORE_DIR/user-{id}.key`，AES-256-GCM 加密（主密钥自动生成于 `KEYSTORE_DIR/master.key`）；**不写入数据库**。解密后的明文只在内存中用于当次请求的 Authorization 头。
+
+**Key 解析优先级：请求里的 `encryptedKey` > 该账号保存的密钥文件 > 环境变量 `AI_API_KEY`**。页面输入不勾选保存时仅当次请求携带；勾选保存则写入本地密钥文件（每个账号独立）。
+
+**服务商**：阿里云百炼（DashScope），接入 Spring AI Alibaba 框架（`spring-ai-alibaba-starter-dashscope`）。对话走兼容模式 `/compatible-mode/v1/chat/completions`（默认 `qwen3.8-max`）；文生图与参考图编辑走同步多模态端点 `/api/v1/services/aigc/multimodal-generation/generation`（默认 `qwen-image-3.0`，编辑时参考图经 `input.image_urls` 传入）；结果 OSS 签名 URL 原样下载（不二次编码）。模型名均可通过 `AI_*` 环境变量更换。
 
 ## 上传 `/api/uploads`
 
@@ -73,6 +84,14 @@ AI 配置全部走环境变量（`AI_BASE_URL`/`AI_API_KEY`/`AI_MODELS`/`AI_DEFA
 |---|---|
 | `POST /api/uploads` | multipart 字段 `file`；JPG/PNG/WebP（按内容嗅探），≤10MB；201 |
 | `GET /api/uploads/{id}` | 按所有者校验后返回图片字节 |
+
+## 人物关系 `/api/worlds/{w}/relationships`
+
+`GET` → `{characters: [{characterId, name, avatarId}], links: [{source, target, weight}]}`。关系由「共同参与事件」派生，weight 为共同事件数。
+
+## 导入 `/api/import`
+
+`POST`（multipart：`file` = txt/md/docx 设定文档，`images` = 可选多图 ≤10，`encryptedKey` = 可选 RSA 加密 Key）→ 调用配置的文本模型（`AI_TEXT_MODEL`，默认 SiliconFlow `deepseek-ai/DeepSeek-V3`）解析文档，自动创建**新世界**及地图/人物/事件，图片按模型的 imageNumber 提示分配给实体，201 返回 `{worldId, worldName, maps, characters, events}`。AI 输出不可解析时 502。
 
 ## 搜索 `/api/worlds/{w}/search?q=`
 

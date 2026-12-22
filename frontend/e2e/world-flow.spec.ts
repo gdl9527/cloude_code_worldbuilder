@@ -38,13 +38,15 @@ test('完整创作路径：世界 → 地图 → 人物拖放 → 事件 → 时
   await page.getByText('E2E世界').click();
   await expect(page).toHaveURL(/\/worlds\/\d+$/);
 
-  // ---- 建地图 ----
+  // ---- 建地图（世界自带一张默认地图）----
   await page.getByRole('button', { name: '创建' }).click();
   await page.getByRole('button', { name: '新建地图' }).click();
   const mapDialog = page.locator('[role="dialog"]');
   await mapDialog.getByPlaceholder('地图名称').fill('E2E地图');
   await mapDialog.getByRole('button', { name: '创建', exact: true }).click();
-  await expect(page.locator('.react-flow__node[data-id^="map-"]')).toBeVisible({ timeout: 15_000 });
+  await expect(
+    page.locator('.react-flow__node[data-id^="map-"]', { hasText: 'E2E地图' }),
+  ).toBeVisible({ timeout: 15_000 });
 
   // ---- 建人物 ----
   await page.getByRole('button', { name: '创建' }).click();
@@ -57,7 +59,7 @@ test('完整创作路径：世界 → 地图 → 人物拖放 → 事件 → 时
 
   // ---- 从侧栏拖到地图 ----
   await page.waitForTimeout(800); // let fitView settle
-  const mapNode = page.locator('.react-flow__node[data-id^="map-"]');
+  const mapNode = page.locator('.react-flow__node[data-id^="map-"]', { hasText: 'E2E地图' });
   const source = page.locator('aside').getByText('E2E角色', { exact: true });
   await source.dragTo(mapNode);
   await expect(page.getByText('已把 E2E角色 放到「E2E地图」')).toBeVisible({ timeout: 15_000 });

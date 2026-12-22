@@ -2,10 +2,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client';
 import type {
   AiModelsDto,
+  AiSettingsDto,
   BoardDto,
   CharacterDetailDto,
   EventDto,
+  ImportResultDto,
   MapDto,
+  RelationshipsDto,
   SearchResultDto,
   TimelineEventDto,
   UploadDto,
@@ -131,13 +134,86 @@ export function useAiModels() {
   });
 }
 
+export function useAiSettings() {
+  return useQuery({
+    queryKey: ['ai-settings'],
+    queryFn: () => api<AiSettingsDto>('/api/ai/settings'),
+    staleTime: 60_000,
+  });
+}
+
+/** Stores the (already RSA-encrypted) API key in the backend's local keystore. */
+export function saveAiSettings() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (encryptedKey: string) =>
+      api<AiSettingsDto>('/api/ai/settings', { method: 'PUT', body: { encryptedKey } }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['ai-settings'] });
+      void queryClient.invalidateQueries({ queryKey: ['ai-models'] });
+    },
+  });
+}
+
+export function clearAiSettings() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<AiSettingsDto>('/api/ai/settings', { method: 'DELETE' }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['ai-settings'] });
+      void queryClient.invalidateQueries({ queryKey: ['ai-models'] });
+    },
+  });
+}
+
 export function generateAiImage() {
   return useMutation({
-    mutationFn: (body: { prompt: string; model?: string }) =>
+    mutationFn: (body: { prompt: string; model?: string; encryptedKey?: string }) =>
       api<UploadDto>('/api/ai/images', { method: 'POST', body }),
   });
 }
 
 export function imageUrl(uploadId: number | null | undefined): string | null {
   return uploadId ? `/api/uploads/${uploadId}` : null;
+}
+
+/** Renders a custom map sketch into a realistic map (reference-guided AI). */
+export function renderMap() {
+  return useMutation({
+    mutationFn: (body: { mapId: number; prompt?: string; encryptedKey?: string }) =>
+      api<UploadDto>('/api/ai/render-map', { method: 'POST', body }),
+  });
+}
+
+export function useRelationships(worldId: number) {
+  return useQuery({
+    queryKey: ['relationships', worldId],
+    queryFn: () => api<RelationshipsDto>(`/api/worlds/${worldId}/relationships`),
+    enabled: Number.isFinite(worldId),
+  });
+}
+
+/** Imports a setting document (+ optional images) into a brand-new world via AI. */
+export function importWorld() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      file,
+      images,
+      encryptedKey,
+    }: {
+      file: File;
+      images: File[];
+      encryptedKey?: string;
+    }) => {
+      const formData = new FormData();
+      formData.append('file', file);
+      images.forEach((image) => formData.append('images', image));
+      if (encryptedKey) {
+        formData.append('encryptedKey', encryptedKey);
+      }
+      return api<ImportResultDto>('/api/import', { method: 'POST', formData });
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['worlds'] }),
+  });
 }

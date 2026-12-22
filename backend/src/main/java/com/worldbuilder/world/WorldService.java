@@ -4,11 +4,14 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.worldbuilder.common.NotFoundException;
+import com.worldbuilder.map.Map;
+import com.worldbuilder.map.MapMapper;
 import com.worldbuilder.world.WorldDtos.CreateWorldRequest;
 import com.worldbuilder.world.WorldDtos.UpdateWorldRequest;
 import com.worldbuilder.world.WorldDtos.WorldDto;
@@ -18,10 +21,12 @@ import com.worldbuilder.world.WorldDtos.WorldDto;
 public class WorldService {
 
     private final WorldMapper worldMapper;
+    private final MapMapper mapMapper;
     private final Clock clock;
 
-    public WorldService(WorldMapper worldMapper, Clock clock) {
+    public WorldService(WorldMapper worldMapper, MapMapper mapMapper, Clock clock) {
         this.worldMapper = worldMapper;
+        this.mapMapper = mapMapper;
         this.clock = clock;
     }
 
@@ -37,6 +42,22 @@ public class WorldService {
         world.setCreatedAt(now);
         world.setUpdatedAt(now);
         worldMapper.insert(world);
+
+        // Every new world starts with a random rough terrain map covering most terrain types.
+        Map defaultMap = new Map();
+        defaultMap.setWorldId(world.getId());
+        defaultMap.setName("默认地图");
+        defaultMap.setMapStyle("terrain");
+        defaultMap.setDescription("随机生成的初始地貌");
+        defaultMap.setTerrainSeed(ThreadLocalRandom.current().nextLong());
+        defaultMap.setTerrainTags("");
+        defaultMap.setBoardX(0d);
+        defaultMap.setBoardY(0d);
+        defaultMap.setBoardWidth(800d);
+        defaultMap.setCreatedAt(now);
+        defaultMap.setUpdatedAt(now);
+        mapMapper.insert(defaultMap);
+
         return toDto(world);
     }
 

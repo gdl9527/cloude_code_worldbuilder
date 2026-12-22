@@ -37,8 +37,8 @@ class BoardSearchIntegrationTest extends IntegrationTestBase {
     void boardReturnsWorldMapsAndCharactersWithPlacements() throws Exception {
         var session = login("a@example.com");
         long world = createWorld(session, "世界");
+        // World creation auto-creates one default terrain map.
         long mapA = createMap(session, world, "地图A");
-        createMap(session, world, "地图B");
         long placed = createCharacter(session, world, "艾伦");
         createCharacter(session, world, "未放置的鲍勃");
 
@@ -50,7 +50,9 @@ class BoardSearchIntegrationTest extends IntegrationTestBase {
         mockMvc.perform(get("/api/worlds/{w}/board", world).session(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.world.name").value("世界"))
-                .andExpect(jsonPath("$.maps.length()").value(2))
+                .andExpect(jsonPath("$.maps.length()").value(2)) // 默认地图 + 地图A
+                .andExpect(jsonPath("$.maps[0].name").value("默认地图"))
+                .andExpect(jsonPath("$.maps[0].terrainSeed").isNumber())
                 .andExpect(jsonPath("$.characters.length()").value(2))
                 .andExpect(jsonPath("$.characters[0].placement.mapId").value(mapA))
                 .andExpect(jsonPath("$.characters[0].placement.x").value(0.4))

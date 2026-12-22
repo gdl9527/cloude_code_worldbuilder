@@ -1,57 +1,61 @@
 package com.worldbuilder.ai;
 
-import java.io.IOException;
-import java.util.Base64;
 import java.util.List;
-import java.util.Map;
 
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestClient;
-import org.springframework.web.client.RestClientResponseException;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.worldbuilder.ai.AiDtos.AiModelDto;
 import com.worldbuilder.ai.AiDtos.AiModelsDto;
+import com.worldbuilder.ai.AiDtos.AiSettingsDto;
 import com.worldbuilder.ai.AiDtos.GenerateImageRequest;
 import com.worldbuilder.common.BadRequestException;
 import com.worldbuilder.upload.UploadDtos.UploadDto;
 import com.worldbuilder.upload.UploadService;
 
 /**
- * Generates images through an OpenAI-compatible images API (default: SiliconFlow).
- * The vendor/model/key are configurable, so switching providers is an env change.
+ * AI image generation (avatars / covers) via the provider gateway.
+ * Key resolution priority: request key > saved key file > env AI_API_KEY.
  */
 @Service
 public class AiImageService {
 
-    private static final int MAX_PROVIDER_MESSAGE_LENGTH = 300;
-
     private final AiProperties props;
-    private final RestClient.Builder providerBuilder;
-    private final RestClient.Builder downloadBuilder;
     private final UploadService uploadService;
-    private final ObjectMapper objectMapper;
+    private final AiKeyService keyService;
+    private final AiProviderGateway gateway;
 
-    public AiImageService(AiProperties props,
-                          @Qualifier("aiProviderBuilder") RestClient.Builder providerBuilder,
-                          @Qualifier("aiDownloadBuilder") RestClient.Builder downloadBuilder,
-                          UploadService uploadService,
-                          ObjectMapper objectMapper) {
+    public AiImageService(AiProperties props, UploadService uploadService,
+                          AiKeyService keyService, AiProviderGateway gateway) {
         this.props = props;
-        this.providerBuilder = providerBuilder;
-        this.downloadBuilder = downloadBuilder;
         this.uploadService = uploadService;
-        this.objectMapper = objectMapper;
+        this.keyService = keyService;
+        this.gateway = gateway;
     }
 
-    public AiModelsDto models() {
+    public String publicKeyBase64() {
+        return keyService.publicKeyBase64();
+    }
+
+    public AiModelsDto models(long userId) {
         List<AiModelDto> models = props.getModels().stream()
                 .map(id -> new AiModelDto(id, id))
                 .toList();
-        return new AiModelsDto(models, props.getDefaultModel(), props.isEnabled());
+        return new AiModelsDto(models, props.getDefaultModel(), isEnabled(userId));
+    }
+
+    public AiSettingsDto settings(long userId) {
+        return new AiSettingsDto(keyService.hasSavedKey(userId));
+    }
+
+    /** Stores the (transport-decrypted) key in the local encrypted keystore. */
+    public AiSettingsDto updateSettings(long userId, String encryptedKey) {
+        keyService.saveKey(userId, keyService.decryptTransportKey(encryptedKey));
+        return new AiSettingsDto(true);
+    }
+
+    public AiSettingsDto clearSettings(long userId) {
+        keyService.clearKey(userId);
+        return new AiSettingsDto(false);
     }
 
     public UploadDto generate(long userId, GenerateImageRequest request) {
@@ -61,61 +65,16 @@ public class AiImageService {
         if (!props.getModels().contains(model)) {
             throw new BadRequestException("未知的模型：" + model);
         }
-        if (!props.isEnabled()) {
-            throw new AiProviderException("未配置 AI API Key，请在 backend/.env 中设置 AI_API_KEY");
+        String apiKey = keyService.resolveKey(userId, request.encryptedKey());
+        if (apiKey == null) {
+            throw new AiProviderException(
+                    "未配置 AI API Key：请在生成框输入 Key，或勾选保存后长期使用，或在 backend/.env 设置 AI_API_KEY");
         }
-
-        byte[] imageBytes;
-        try {
-            String response = providerBuilder.build()
-                    .post()
-                    .uri("/images/generations")
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of(
-                            "model", model,
-                            "prompt", request.prompt().trim(),
-                            "image_size", props.getImageSize()))
-                    .retrieve()
-                    .body(String.class);
-            imageBytes = extractImage(response);
-        } catch (RestClientResponseException e) {
-            throw new AiProviderException(providerError(e));
-        } catch (IOException e) {
-            throw new AiProviderException("无法连接 AI 服务：" + e.getMessage(), e);
-        }
-
-        return uploadService.storeBytes(userId, imageBytes);
+        byte[] bytes = gateway.generateImage(model, request.prompt().trim(), apiKey);
+        return uploadService.storeBytes(userId, bytes);
     }
 
-    /** Supports both {"data":[{"url": "…"}]} and {"data":[{"b64_json": "…"}]} shapes. */
-    private byte[] extractImage(String responseBody) throws IOException {
-        JsonNode root = objectMapper.readTree(responseBody);
-        JsonNode data = root.path("data");
-        if (!data.isArray() || data.isEmpty()) {
-            throw new AiProviderException("AI 服务未返回图片数据");
-        }
-        JsonNode first = data.get(0);
-        String url = first.path("url").asText(null);
-        if (url != null && !url.isBlank()) {
-            return downloadBuilder.build()
-                    .get()
-                    .uri(url)
-                    .retrieve()
-                    .body(byte[].class);
-        }
-        String b64 = first.path("b64_json").asText(null);
-        if (b64 != null && !b64.isBlank()) {
-            return Base64.getDecoder().decode(b64);
-        }
-        throw new AiProviderException("AI 服务未返回图片数据");
-    }
-
-    private String providerError(RestClientResponseException e) {
-        String detail = e.getResponseBodyAsString();
-        String message = detail == null || detail.isBlank() ? e.getStatusText() : detail;
-        if (message.length() > MAX_PROVIDER_MESSAGE_LENGTH) {
-            message = message.substring(0, MAX_PROVIDER_MESSAGE_LENGTH) + "…";
-        }
-        return "AI 服务调用失败（" + e.getStatusCode().value() + "）：" + message;
+    private boolean isEnabled(long userId) {
+        return props.isEnabled() || keyService.hasSavedKey(userId);
     }
 }

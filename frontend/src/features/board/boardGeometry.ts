@@ -11,6 +11,14 @@ export const MIN_NORMALIZED = 0.03;
 export const MAX_NORMALIZED = 0.97;
 const PLACEHOLDER_ASPECT = 2 / 3; // 3:2 for maps without an image
 
+export const MIN_MAP_WIDTH = 200;
+export const MAX_MAP_WIDTH = 2000;
+
+/** Clamps a map tile width during corner-drag resizing. */
+export function clampMapWidth(width: number): number {
+  return Math.min(MAX_MAP_WIDTH, Math.max(MIN_MAP_WIDTH, Math.round(width)));
+}
+
 export interface MapRect {
   x: number;
   y: number;

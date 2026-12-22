@@ -53,7 +53,7 @@ export function TimelineDrawer({ worldId, maps, characters }: TimelineDrawerProp
   }
 
   return (
-    <aside className="flex h-full w-80 shrink-0 flex-col border-l border-zinc-800 bg-zinc-950">
+    <>
       <div className="border-b border-zinc-800 p-3">
         <h2 className="mb-2 text-sm font-semibold text-zinc-300">时间线</h2>
         <div className="flex gap-2">
@@ -163,6 +163,6 @@ export function TimelineDrawer({ worldId, maps, characters }: TimelineDrawerProp
           </div>,
           document.body,
         )}
-    </aside>
+    </>
   );
 }

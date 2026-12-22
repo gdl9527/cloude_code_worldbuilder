@@ -53,7 +53,10 @@ npm run test:e2e     # Playwright（需前后端均已启动）
 - **认证**：会话 Cookie；写请求需带 `X-XSRF-TOKEN` 头（值为 `XSRF-TOKEN` Cookie 原文）；未登录 401、越权/不存在一律 404、参数错误 400、冲突 409，错误体为 ProblemDetail
 - **数据**：所有时间戳存 UTC（服务层用注入的 `Clock` 显式写入）；事件时间 = 展示文本 `timeLabel` + 排序值 `timeOrder`（`DECIMAL(20,6)`，**接口一律以字符串传输**，前端禁止转 Number）；人物定位 `placements.x/y` 为地图图片内 0–1 归一化坐标，每人全局唯一
 - **前端画布**：坐标换算全部收敛在 `frontend/src/features/board/boardGeometry.ts`（纯函数，改前先改测试）；查询数据刷新不得覆盖拖动中的节点（override 机制）；创建/修改后需刷新 board 与 timeline 查询
-- **AI 图片**：OpenAI 兼容 images 接口，厂商与模型走 `AI_BASE_URL`/`AI_API_KEY`/`AI_MODELS` 等环境变量（默认硅基流动），换厂商不改代码；下载生成图用无鉴权客户端，Key 不发给 CDN
+- **AI**：阿里百炼 DashScope + Spring AI Alibaba（`spring-ai-alibaba-starter-dashscope`）。对话走兼容模式 `/compatible-mode/v1/chat/completions`（默认 `qwen3.8-max`）；文生图与草图编辑走同步多模态端点（默认 `qwen-image-3.0`，编辑参考图经 `input.image_urls`）；OSS 签名 URL 用 `URI.create` 原样下载（`uri(String)` 会二次编码破坏签名）；模型名全部 `AI_*` 环境变量可换
+- **AI Key 安全**：页面输入（或环境 `AI_API_KEY`）三级优先级：请求 encryptedKey > 账号密钥文件 > 环境变量。传输 RSA-OAEP（SHA-256/MGF1-SHA-256，注意 SunJCE 默认 MGF1=SHA-1 必须显式 OAEPParameterSpec）；落盘 `KEYSTORE_DIR` AES-256-GCM 加密，不落数据库
+- **测试**：AI 集成测试用 `ScriptedTestGateway`（IntegrationTestBase 的 @Import 注册的 @Primary 测试 Bean，注意超类嵌套 @TestConfiguration 不会被自动扫描）；网关 HTTP 细节由 `DashScopeGatewayTest` 用 MockRestServiceServer 覆盖
+- **地图**：导航风格程序化地形（前端 `boardTerrain.ts` 种子+标签确定性生成；标签：多山/干旱/多沼泽/多森林/多水）；世界创建自动附带一张默认随机地图；**自定义手绘地图**（`mapStyle=custom`）并存：SVG 编辑器（`MapEditorPage`，图标/画笔/橡皮/撤销，草图逻辑在 `sketchLogic.ts`），保存为 sketchJson + PNG 底图，可经 `POST /api/ai/render-map`（FLUX.1-Kontext 参考图渲染）生成拟真底图
 - **开发流程**：新功能先建 Git 分支；TDD（先写失败测试）；每个实施步骤完成后向用户汇报并等确认；不自动 commit/push（需用户明确要求）
 
 ## 环境与注意事项

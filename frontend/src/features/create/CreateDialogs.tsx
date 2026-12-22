@@ -1,4 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
+import { Dices } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../../api/client';
 import type { EventDto } from '../../api/types';
@@ -12,34 +13,56 @@ import {
   DialogTrigger,
 } from '../../components/ui/dialog';
 import { Input } from '../../components/ui/input';
+import { TERRAIN_TAGS } from '../board/boardTerrain';
 import { ImagePicker } from './ImagePicker';
+import { TerrainPreview } from './TerrainPreview';
+
+function randomSeed(): number {
+  return Math.floor(Math.random() * 2 ** 31);
+}
 
 interface CreateMapDialogProps {
   worldId: number;
-  onCreated: () => void;
+  /** Called with the new map id and style; custom maps jump straight into the editor. */
+  onCreated: (mapId: number, mapStyle: 'terrain' | 'custom') => void;
 }
 
-/** Create map dialog: upload a map image or generate one with AI. */
+/** Create map dialog: random terrain OR a custom hand-drawn sketch map. */
 export function CreateMapDialog({ worldId, onCreated }: CreateMapDialogProps) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [imageId, setImageId] = useState<number | null>(null);
+  const [mapStyle, setMapStyle] = useState<'terrain' | 'custom'>('terrain');
+  const [terrainSeed, setTerrainSeed] = useState(randomSeed);
+  const [terrainTags, setTerrainTags] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   const create = useMutation({
     mutationFn: () =>
-      api(`/api/worlds/${worldId}/maps`, { method: 'POST', body: { name, description, imageId } }),
-    onSuccess: () => {
+      api<{ id: number; mapStyle: string }>(`/api/worlds/${worldId}/maps`, {
+        method: 'POST',
+        body: mapStyle === 'terrain'
+          ? { name, description, mapStyle, terrainSeed, terrainTags }
+          : { name, description, mapStyle },
+      }),
+    onSuccess: (result) => {
       setOpen(false);
       setName('');
       setDescription('');
-      setImageId(null);
+      setMapStyle('terrain');
+      setTerrainSeed(randomSeed());
+      setTerrainTags([]);
       setError(null);
-      onCreated();
+      onCreated(result.id, result.mapStyle as 'terrain' | 'custom');
     },
     onError: (err) => setError(err instanceof Error ? err.message : '创建失败'),
   });
+
+  function toggleTag(tag: string) {
+    setTerrainTags((prev) =>
+      prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag],
+    );
+  }
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -48,9 +71,9 @@ export function CreateMapDialog({ worldId, onCreated }: CreateMapDialogProps) {
           新建地图
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="max-w-md">
         <DialogTitle>新建地图</DialogTitle>
-        <DialogDescription className="mb-4">地图将作为板块出现在世界画布上</DialogDescription>
+        <DialogDescription className="mb-4">随机地形或自定义手绘，两种方式可选</DialogDescription>
         <form
           className="space-y-3"
           onSubmit={(e) => {
@@ -59,6 +82,26 @@ export function CreateMapDialog({ worldId, onCreated }: CreateMapDialogProps) {
             create.mutate();
           }}
         >
+          <div className="flex gap-1 rounded-md bg-zinc-950 p-1">
+            <button
+              type="button"
+              className={`flex-1 rounded px-3 py-1.5 text-sm cursor-pointer ${
+                mapStyle === 'terrain' ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'
+              }`}
+              onClick={() => setMapStyle('terrain')}
+            >
+              随机地形
+            </button>
+            <button
+              type="button"
+              className={`flex-1 rounded px-3 py-1.5 text-sm cursor-pointer ${
+                mapStyle === 'custom' ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'
+              }`}
+              onClick={() => setMapStyle('custom')}
+            >
+              自定义绘制
+            </button>
+          </div>
           <Input
             placeholder="地图名称"
             value={name}
@@ -70,11 +113,49 @@ export function CreateMapDialog({ worldId, onCreated }: CreateMapDialogProps) {
             value={description}
             onChange={(e) => setDescription(e.target.value)}
           />
-          <ImagePicker
-            value={imageId}
-            onChange={setImageId}
-            aiHint="描述地图场景，例如：雾气弥漫的针叶森林，俯视视角，奇幻风格"
-          />
+          {mapStyle === 'terrain' ? (
+            <>
+              <div>
+                <span className="mb-1 block text-sm text-zinc-400">地貌标签（可选，影响随机生成）</span>
+                <div className="flex flex-wrap gap-1.5">
+                  {TERRAIN_TAGS.map((tag) => {
+                    const active = terrainTags.includes(tag);
+                    return (
+                      <button
+                        type="button"
+                        key={tag}
+                        className={`rounded-full border px-3 py-1 text-xs cursor-pointer ${
+                          active
+                            ? 'border-emerald-500 bg-emerald-900/50 text-emerald-200'
+                            : 'border-zinc-700 bg-zinc-900 text-zinc-400 hover:border-zinc-500'
+                        }`}
+                        onClick={() => toggleTag(tag)}
+                      >
+                        {tag}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setTerrainSeed(randomSeed())}
+                  title="重新随机生成地貌"
+                >
+                  <Dices className="h-4 w-4" /> 随机生成
+                </Button>
+                <span className="text-xs text-zinc-500">种子 {terrainSeed}</span>
+              </div>
+              <TerrainPreview seed={terrainSeed} tags={terrainTags} width={320} height={213} />
+            </>
+          ) : (
+            <p className="rounded border border-zinc-800 bg-zinc-950/60 p-3 text-sm text-zinc-400">
+              创建后将进入编辑器：拖放地形图标、画笔涂绘、橡皮修改，保存后可交给 AI 渲染成拟真地图。
+            </p>
+          )}
           {error && <p className="text-sm text-red-400">{error}</p>}
           <div className="flex justify-end gap-2">
             <DialogClose>
@@ -83,7 +164,7 @@ export function CreateMapDialog({ worldId, onCreated }: CreateMapDialogProps) {
               </Button>
             </DialogClose>
             <Button type="submit" disabled={create.isPending}>
-              {create.isPending ? '创建中…' : '创建'}
+              {create.isPending ? '创建中…' : mapStyle === 'custom' ? '创建并开始绘制' : '创建'}
             </Button>
           </div>
         </form>

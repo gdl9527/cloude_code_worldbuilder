@@ -45,10 +45,131 @@ class MapCharacterIntegrationTest extends IntegrationTestBase {
                         .content(objectMapper.writeValueAsString(Map.of("name", "迷雾森林"))))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.name").value("迷雾森林"))
-                .andExpect(jsonPath("$.boardX").value(0.0))
+                // World auto-creates a default 800px map at x=0; new maps cascade to its right.
+                .andExpect(jsonPath("$.boardX").value(840.0))
                 .andExpect(jsonPath("$.boardY").value(0.0))
                 .andExpect(jsonPath("$.boardWidth").value(800.0))
+                .andExpect(jsonPath("$.terrainSeed").isNumber())
+                .andExpect(jsonPath("$.terrainTags").isArray())
+                .andExpect(jsonPath("$.terrainTags.length()").value(0))
+                .andExpect(jsonPath("$.imageAspect").doesNotExist());
+    }
+
+    @Test
+    void createCustomMapWithSketchAndStyle() throws Exception {
+        var session = login("a@example.com");
+        long world = createWorld(session, "世界");
+        String sketch = "{\"width\":800,\"height\":533,\"elements\":[{\"id\":\"s1\",\"type\":\"stamp\",\"terrain\":\"mountain\",\"x\":120,\"y\":80,\"scale\":1.0}]}";
+
+        var result = mockMvc.perform(post("/api/worlds/{w}/maps", world).session(session)
+                        .contentType("application/json")
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "name", "手绘大陆",
+                                "mapStyle", "custom",
+                                "sketchJson", sketch))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.mapStyle").value("custom"))
+                .andExpect(jsonPath("$.sketchJson").value(sketch))
+                .andExpect(jsonPath("$.imageId").isEmpty())
+                .andReturn();
+        long mapId = objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asLong();
+
+        // 更新草图
+        String sketch2 = "{\"width\":800,\"height\":533,\"elements\":[]}";
+        mockMvc.perform(patch("/api/maps/{id}", mapId).session(session)
+                        .contentType("application/json")
+                        .content(objectMapper.writeValueAsString(Map.of("sketchJson", sketch2))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sketchJson").value(sketch2));
+    }
+
+    @Test
+    void customMapCanAttachAndClearImage() throws Exception {
+        var session = login("a@example.com");
+        long world = createWorld(session, "世界");
+
+        var image = new java.awt.image.BufferedImage(4, 3, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        var out = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(image, "png", out);
+        var file = new org.springframework.mock.web.MockMultipartFile("file", "sketch.png", "image/png", out.toByteArray());
+        var uploadResult = mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .multipart("/api/uploads").file(file).session(session))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long uploadId = objectMapper.readTree(uploadResult.getResponse().getContentAsString()).get("id").asLong();
+
+        var createResult = mockMvc.perform(post("/api/worlds/{w}/maps", world).session(session)
+                        .contentType("application/json")
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "name", "带图地图", "mapStyle", "custom", "imageId", uploadId))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.imageId").value(uploadId))
+                .andExpect(jsonPath("$.imageAspect").value(0.75))
+                .andReturn();
+        long mapId = objectMapper.readTree(createResult.getResponse().getContentAsString()).get("id").asLong();
+
+        mockMvc.perform(patch("/api/maps/{id}", mapId).session(session)
+                        .contentType("application/json")
+                        .content(objectMapper.writeValueAsString(Map.of("clearImage", true))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.imageId").isEmpty())
                 .andExpect(jsonPath("$.imageAspect").isEmpty());
+    }
+
+    @Test
+    void newMapsDoNotStackOnTopOfEachOther() throws Exception {
+        var session = login("a@example.com");
+        long world = createWorld(session, "世界");
+
+        var first = mockMvc.perform(post("/api/worlds/{w}/maps", world).session(session)
+                        .contentType("application/json")
+                        .content(objectMapper.writeValueAsString(Map.of("name", "地图一"))))
+                .andExpect(status().isCreated())
+                .andReturn();
+        double firstX = objectMapper.readTree(first.getResponse().getContentAsString())
+                .get("boardX").asDouble();
+
+        var second = mockMvc.perform(post("/api/worlds/{w}/maps", world).session(session)
+                        .contentType("application/json")
+                        .content(objectMapper.writeValueAsString(Map.of("name", "地图二"))))
+                .andExpect(status().isCreated())
+                .andReturn();
+        double secondX = objectMapper.readTree(second.getResponse().getContentAsString())
+                .get("boardX").asDouble();
+
+        org.assertj.core.api.Assertions.assertThat(secondX).isGreaterThan(firstX + 800);
+    }
+
+    @Test
+    void mapTerrainSeedAndTagsAreStoredAndUpdatable() throws Exception {
+        var session = login("a@example.com");
+        long world = createWorld(session, "世界");
+
+        var result = mockMvc.perform(post("/api/worlds/{w}/maps", world).session(session)
+                        .contentType("application/json")
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "name", "恶地", "terrainSeed", 12345,
+                                "terrainTags", java.util.List.of("多山", "干旱")))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.terrainSeed").value(12345))
+                .andExpect(jsonPath("$.terrainTags[0]").value("多山"))
+                .andExpect(jsonPath("$.terrainTags[1]").value("干旱"))
+                .andReturn();
+        long mapId = objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asLong();
+
+        mockMvc.perform(patch("/api/maps/{id}", mapId).session(session)
+                        .contentType("application/json")
+                        .content(objectMapper.writeValueAsString(Map.of("terrainSeed", 999))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.terrainSeed").value(999));
+
+        mockMvc.perform(patch("/api/maps/{id}", mapId).session(session)
+                        .contentType("application/json")
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "terrainTags", java.util.List.of("多水")))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.terrainTags.length()").value(1))
+                .andExpect(jsonPath("$.terrainTags[0]").value("多水"));
     }
 
     @Test

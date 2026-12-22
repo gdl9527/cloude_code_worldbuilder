@@ -2,16 +2,20 @@ package com.worldbuilder.map;
 
 import java.time.LocalDateTime;
 
-/** Map row (MyBatis-mapped). imageWidth/imageHeight come from a join with uploads. */
+/** Map row (MyBatis-mapped). Terrain is generated from seed + tags on the client. */
 public class Map {
 
     private Long id;
     private Long worldId;
     private String name;
+    private String mapStyle;
     private String description;
+    private Long terrainSeed;
+    private String terrainTags; // comma-separated
+    private String sketchJson;
     private Long imageId;
-    private Integer imageWidth;
-    private Integer imageHeight;
+    private Integer imageWidth;  // from a join with uploads
+    private Integer imageHeight; // from a join with uploads
     private Double boardX;
     private Double boardY;
     private Double boardWidth;
@@ -45,12 +49,44 @@ public class Map {
         this.name = name;
     }
 
+    public String getMapStyle() {
+        return mapStyle;
+    }
+
+    public void setMapStyle(String mapStyle) {
+        this.mapStyle = mapStyle;
+    }
+
     public String getDescription() {
         return description;
     }
 
     public void setDescription(String description) {
         this.description = description;
+    }
+
+    public Long getTerrainSeed() {
+        return terrainSeed;
+    }
+
+    public void setTerrainSeed(Long terrainSeed) {
+        this.terrainSeed = terrainSeed;
+    }
+
+    public String getTerrainTags() {
+        return terrainTags;
+    }
+
+    public void setTerrainTags(String terrainTags) {
+        this.terrainTags = terrainTags;
+    }
+
+    public String getSketchJson() {
+        return sketchJson;
+    }
+
+    public void setSketchJson(String sketchJson) {
+        this.sketchJson = sketchJson;
     }
 
     public Long getImageId() {

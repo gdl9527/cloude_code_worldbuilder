@@ -10,6 +10,7 @@ import { CharacterPage } from './pages/CharacterPage';
 import { EventPage } from './pages/EventPage';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
+import { MapEditorPage } from './pages/MapEditorPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { WorldPage } from './pages/WorldPage';
 
@@ -69,6 +70,14 @@ createRoot(document.getElementById('root')!).render(
             element={
               <RequireAuth>
                 <EventPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/worlds/:worldId/maps/:mapId/editor"
+            element={
+              <RequireAuth>
+                <MapEditorPage />
               </RequireAuth>
             }
           />

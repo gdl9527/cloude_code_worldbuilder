@@ -15,4 +15,7 @@ public interface EventParticipantMapper {
     List<EventParticipant> findByEventId(@Param("eventId") long eventId);
 
     List<EventParticipant> findByEventIdIn(@Param("eventIds") List<Long> eventIds);
+
+    /** All character pairs that appear together in events of the world, with counts. */
+    List<CooccurrenceRow> findCooccurrencePairs(@Param("worldId") long worldId);
 }

@@ -72,4 +72,15 @@ public final class EventDtos {
 
     public record NextTimeOrderDto(String timeOrder) {
     }
+
+    /** Character relationship network derived from shared events. */
+    public record RelationshipCharacterDto(Long characterId, String name, Long avatarId) {
+    }
+
+    public record RelationshipLinkDto(Long source, Long target, long weight) {
+    }
+
+    public record RelationshipsDto(List<RelationshipCharacterDto> characters,
+                                   List<RelationshipLinkDto> links) {
+    }
 }

@@ -1,7 +1,8 @@
 package com.worldbuilder;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Connection;
-import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.List;
 import java.util.Map;
@@ -11,10 +12,16 @@ import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
+
+import com.worldbuilder.ai.AiProviderGateway;
+import com.worldbuilder.ai.ScriptedTestGateway;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -27,6 +34,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+// Nested @TestConfiguration classes of superclasses are not auto-detected; import explicitly.
+@org.springframework.context.annotation.Import(IntegrationTestBase.TestGatewayConfig.class)
 public abstract class IntegrationTestBase {
 
     private static final List<String> TABLES = List.of(
@@ -42,8 +51,32 @@ public abstract class IntegrationTestBase {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    /** Shared scripted provider gateway; integration tests never call the real AI vendor. */
+    protected static final ScriptedTestGateway SCRIPTED_GATEWAY = new ScriptedTestGateway();
+
+    @TestConfiguration
+    public static class TestGatewayConfig {
+
+        @Bean
+        @Primary
+        public AiProviderGateway scriptedTestGateway() {
+            return SCRIPTED_GATEWAY;
+        }
+    }
+
     @BeforeEach
     void cleanDatabase() {
+        SCRIPTED_GATEWAY.chatResponse = "";
+        SCRIPTED_GATEWAY.imageBytes = ScriptedTestGateway.png(2, 2);
+        SCRIPTED_GATEWAY.failure = null;
+        SCRIPTED_GATEWAY.lastChatApiKey = null;
+        SCRIPTED_GATEWAY.lastChatModel = null;
+        SCRIPTED_GATEWAY.lastGenerateApiKey = null;
+        SCRIPTED_GATEWAY.lastGenerateModel = null;
+        SCRIPTED_GATEWAY.lastEditApiKey = null;
+        SCRIPTED_GATEWAY.lastEditModel = null;
+        SCRIPTED_GATEWAY.lastEditReference = null;
+        cleanKeystore();
         String database = jdbcTemplate.queryForObject("SELECT DATABASE()", String.class);
         Assertions.assertThat(database)
                 .as("集成测试必须连接以 _test 结尾的数据库，当前是 " + database)
@@ -65,6 +98,23 @@ public abstract class IntegrationTestBase {
             }
             return null;
         });
+    }
+
+    /** Removes per-user key files from the test keystore (keeps master.key). */
+    private void cleanKeystore() {
+        try {
+            Path keystore = Path.of("target/test-keystore");
+            if (!Files.isDirectory(keystore)) {
+                return;
+            }
+            try (var stream = Files.list(keystore)) {
+                for (Path file : stream.filter(p -> p.getFileName().toString().startsWith("user-")).toList()) {
+                    Files.deleteIfExists(file);
+                }
+            }
+        } catch (Exception e) {
+            throw new IllegalStateException("测试 keystore 清理失败", e);
+        }
     }
 
     /** Registers and logs in a user; returns the authenticated session. */

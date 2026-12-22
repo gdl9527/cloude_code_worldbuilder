@@ -45,7 +45,9 @@ public class SearchService {
         String pattern = "%" + escapeLike(query) + "%";
 
         List<MapDto> maps = mapMapper.searchByWorldId(worldId, pattern).stream()
-                .map(m -> new MapDto(m.getId(), m.getName(), m.getDescription(), m.getImageId(), null,
+                .map(m -> new MapDto(m.getId(), m.getName(), m.getMapStyle(), m.getDescription(),
+                        m.getTerrainSeed(), com.worldbuilder.map.MapService.splitTags(m.getTerrainTags()),
+                        m.getSketchJson(), m.getImageId(), null,
                         m.getBoardX(), m.getBoardY(), m.getBoardWidth(),
                         m.getCreatedAt().toInstant(ZoneOffset.UTC), m.getUpdatedAt().toInstant(ZoneOffset.UTC)))
                 .toList();

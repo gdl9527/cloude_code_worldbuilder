@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import { useMe, useWorlds } from '../api/hooks';
 import { Button } from '../components/ui/button';
+import { ImportDialog } from '../features/create/ImportDialog';
 import {
   Dialog,
   DialogClose,
@@ -53,6 +54,7 @@ export function HomePage() {
         <h1 className="text-2xl font-semibold">我的世界</h1>
         <div className="flex items-center gap-3">
           <span className="text-sm text-zinc-400">{me.data?.displayName}</span>
+          <ImportDialog />
           <Button variant="ghost" size="sm" onClick={() => logout.mutate()}>
             <LogOut className="h-4 w-4" /> 退出
           </Button>
@@ -86,7 +88,7 @@ export function HomePage() {
       </div>
 
       {worlds.data?.length === 0 && (
-        <p className="mt-10 text-center text-zinc-500">还没有世界，点击右上角「新建世界」开始创作。</p>
+        <p className="mt-10 text-center text-zinc-500">还没有世界，点击右下角「新建世界」开始创作。</p>
       )}
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>

@@ -1,6 +1,9 @@
 spring:
   config:
     import: optional:file:.env[.properties]
+  ai:
+    dashscope:
+      api-key: test-key
   datasource:
     url: ${TEST_DB_URL:jdbc:mysql://localhost:3306/worldbuilder_test?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC}
     username: ${DB_USER:root}
@@ -22,7 +25,13 @@ app:
     csrf-enabled: false
   upload-dir: ${UPLOAD_DIR:target/test-uploads}
   upload-max-bytes: 10485760
+  keystore-dir: ${KEYSTORE_DIR:target/test-keystore}
   ai:
-    # Dummy key so the enabled gate passes; provider calls are intercepted by mocks.
+    # Dummy key so the enabled gate passes; provider calls go through the scripted test gateway.
     api-key: test-key
-    base-url: https://api.siliconflow.cn/v1
+    base-url: https://dashscope.aliyuncs.com
+    chat-models: qwen3.8-max,qwen3.8-flash
+    default-chat-model: qwen3.8-max
+    models: qwen-image-3.0,wan2.7-image
+    default-model: qwen-image-3.0
+    render-model: qwen-image-3.0

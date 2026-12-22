@@ -115,6 +115,19 @@ class WorldIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
+    void creatingWorldAutoCreatesDefaultTerrainMap() throws Exception {
+        var session = login("a@example.com");
+        long id = createWorld(session, "世界");
+
+        mockMvc.perform(get("/api/worlds/{w}/board", id).session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.maps.length()").value(1))
+                .andExpect(jsonPath("$.maps[0].name").value("默认地图"))
+                .andExpect(jsonPath("$.maps[0].terrainSeed").isNumber())
+                .andExpect(jsonPath("$.maps[0].terrainTags").isArray());
+    }
+
+    @Test
     void patchRejectsWhitespaceOnlyName() throws Exception {
         var session = login("a@example.com");
         long id = createWorld(session, "世界");

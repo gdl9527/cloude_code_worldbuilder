@@ -13,8 +13,8 @@ import com.worldbuilder.character.Character;
 import com.worldbuilder.character.CharacterMapper;
 import com.worldbuilder.common.NotFoundException;
 import com.worldbuilder.map.MapMapper;
-import com.worldbuilder.map.MapService;
 import com.worldbuilder.map.MapDtos.MapDto;
+import com.worldbuilder.map.MapService;
 import com.worldbuilder.placement.Placement;
 import com.worldbuilder.placement.PlacementDtos.PlacementDto;
 import com.worldbuilder.placement.PlacementMapper;
@@ -44,8 +44,10 @@ public class BoardService {
                 .orElseThrow(() -> new NotFoundException("世界不存在"));
 
         List<MapDto> maps = mapMapper.findAllByWorldId(worldId).stream()
-                .map(m -> new MapDto(m.getId(), m.getName(), m.getDescription(), m.getImageId(),
-                        MapService.aspectOf(m), m.getBoardX(), m.getBoardY(), m.getBoardWidth(),
+                .map(m -> new MapDto(m.getId(), m.getName(), m.getMapStyle(), m.getDescription(),
+                        m.getTerrainSeed(), MapService.splitTags(m.getTerrainTags()),
+                        m.getSketchJson(), m.getImageId(), MapService.aspectOf(m),
+                        m.getBoardX(), m.getBoardY(), m.getBoardWidth(),
                         m.getCreatedAt().toInstant(ZoneOffset.UTC), m.getUpdatedAt().toInstant(ZoneOffset.UTC)))
                 .toList();
 

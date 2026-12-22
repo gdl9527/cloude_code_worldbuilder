@@ -3,8 +3,10 @@
 <mapper namespace="com.worldbuilder.map.MapMapper">
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO maps (world_id, name, description, image_id, board_x, board_y, board_width, created_at, updated_at)
-        VALUES (#{worldId}, #{name}, #{description}, #{imageId}, #{boardX}, #{boardY}, #{boardWidth}, #{createdAt}, #{updatedAt})
+        INSERT INTO maps (world_id, name, map_style, description, terrain_seed, terrain_tags,
+                          sketch_json, image_id, board_x, board_y, board_width, created_at, updated_at)
+        VALUES (#{worldId}, #{name}, #{mapStyle}, #{description}, #{terrainSeed}, #{terrainTags},
+                #{sketchJson}, #{imageId}, #{boardX}, #{boardY}, #{boardWidth}, #{createdAt}, #{updatedAt})
     </insert>
 
     <select id="findById" resultType="com.worldbuilder.map.Map">
@@ -26,7 +28,11 @@
     <update id="update">
         UPDATE maps
         SET name = #{name},
+            map_style = #{mapStyle},
             description = #{description},
+            terrain_seed = #{terrainSeed},
+            terrain_tags = #{terrainTags},
+            sketch_json = #{sketchJson},
             image_id = #{imageId},
             board_x = #{boardX},
             board_y = #{boardY},

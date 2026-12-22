@@ -24,6 +24,9 @@ import com.worldbuilder.event.EventDtos.EventDto;
 import com.worldbuilder.event.EventDtos.EventParticipantDto;
 import com.worldbuilder.event.EventDtos.NextTimeOrderDto;
 import com.worldbuilder.event.EventDtos.ParticipantRequest;
+import com.worldbuilder.event.EventDtos.RelationshipCharacterDto;
+import com.worldbuilder.event.EventDtos.RelationshipLinkDto;
+import com.worldbuilder.event.EventDtos.RelationshipsDto;
 import com.worldbuilder.event.EventDtos.TimelineEventDto;
 import com.worldbuilder.event.EventDtos.TimelineParticipantDto;
 import com.worldbuilder.event.EventDtos.UpdateEventRequest;
@@ -168,6 +171,18 @@ public class EventService {
                             event.getLocationText(), participants);
                 })
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public RelationshipsDto relationships(long worldId, long userId) {
+        requireWorld(worldId, userId);
+        List<RelationshipCharacterDto> characters = characterMapper.findAllByWorldId(worldId).stream()
+                .map(c -> new RelationshipCharacterDto(c.getId(), c.getName(), c.getAvatarId()))
+                .toList();
+        List<RelationshipLinkDto> links = participantMapper.findCooccurrencePairs(worldId).stream()
+                .map(row -> new RelationshipLinkDto(row.getSource(), row.getTarget(), row.getWeight()))
+                .toList();
+        return new RelationshipsDto(characters, links);
     }
 
     private Event requireEvent(long id, long userId) {

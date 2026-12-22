@@ -19,6 +19,7 @@ frontend/playwright-report/
 
 # runtime data
 backend/uploads/
+backend/keystore/
 backend/*.log
 
 # IDE

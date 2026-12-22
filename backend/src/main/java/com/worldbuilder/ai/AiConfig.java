@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
@@ -23,20 +24,20 @@ public class AiConfig {
     private static SimpleClientHttpRequestFactory timeoutFactory() {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(10));
-        factory.setReadTimeout(Duration.ofSeconds(90));
+        // Image generation/editing can take minutes.
+        factory.setReadTimeout(Duration.ofSeconds(300));
         return factory;
     }
 
     @Bean
+    @Primary // the DashScope auto-configuration injects a single RestClient.Builder
     @Qualifier("aiProviderBuilder")
     public RestClient.Builder aiProviderBuilder(AiProperties props) {
-        RestClient.Builder builder = RestClient.builder()
+        // No Authorization header here: the effective key (request > saved > env)
+        // is resolved per request by AiImageService.
+        return RestClient.builder()
                 .baseUrl(props.getBaseUrl())
                 .requestFactory(timeoutFactory());
-        if (props.isEnabled()) {
-            builder.defaultHeader("Authorization", "Bearer " + props.getApiKey());
-        }
-        return builder;
     }
 
     @Bean
